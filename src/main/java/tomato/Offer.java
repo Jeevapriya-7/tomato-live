@@ -1,4 +1,4 @@
-﻿package tomato;
+package tomato;
 
 import jakarta.persistence.*;
 import java.time.Instant;

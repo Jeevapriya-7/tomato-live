@@ -1,4 +1,4 @@
-﻿package tomato;
+package tomato;
 
 import java.time.Instant;
 import java.util.*;

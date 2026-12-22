@@ -1,4 +1,4 @@
-﻿package tomato;
+package tomato;
 
 import com.fasterxml.jackson.annotation.JsonAlias;
 import jakarta.validation.Valid;
