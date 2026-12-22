@@ -46,7 +46,7 @@ public class Eval {
         }
         us.saveAll(l);
         return l.stream().map(u -> {
-            var m = new LinkedHashMap<String, Object>();
+            Map<String, Object> m = new LinkedHashMap<>();
             m.put("id", u.id);
             m.put("token", j.make(u));
             if (cap != null) m.put("capacity", cap);
