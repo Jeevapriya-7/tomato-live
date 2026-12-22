@@ -12,6 +12,7 @@ public class User {
     public String pass;
     @Enumerated(EnumType.STRING)
     public Role role;
+    public Integer cap;
 
     public User() {}
 

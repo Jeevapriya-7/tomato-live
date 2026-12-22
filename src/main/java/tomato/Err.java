@@ -1,9 +1,11 @@
 package tomato;
 
 import java.util.Map;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -11,12 +13,13 @@ import org.springframework.web.server.ResponseStatusException;
 public class Err {
     @ExceptionHandler(ResponseStatusException.class)
     ResponseEntity<?> status(ResponseStatusException e) {
-        return out(e.getStatusCode().value(), "REQUEST_FAILED", e.getReason());
+        int s = e.getStatusCode().value();
+        return out(s, HttpStatus.valueOf(s).name(), e.getReason());
     }
 
-    @ExceptionHandler({MethodArgumentNotValidException.class, HttpMessageNotReadableException.class})
+    @ExceptionHandler({MethodArgumentNotValidException.class, HttpMessageNotReadableException.class, MissingRequestHeaderException.class})
     ResponseEntity<?> bad(Exception e) {
-        return out(400, "VALIDATION_ERROR", "Invalid request body");
+        return out(400, "VALIDATION_ERROR", "Invalid request");
     }
 
     private ResponseEntity<?> out(int s, String c, String m) {
