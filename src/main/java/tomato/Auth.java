@@ -12,7 +12,7 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @RequestMapping("/api")
 public class Auth {
-    record Reg(@Email @NotBlank String email, @NotNull @Size(min = 6, max = 72) String password, @NotNull Role role) {}
+    record Reg(@Email @NotBlank String email, @NotNull @Size(min = 6, max = 72) String password, @NotNull Role role, Double lat, Double lng) {}
     record Login(@NotBlank String email, @NotBlank String password) {}
 
     private final Users us;
@@ -30,7 +30,10 @@ public class Auth {
     Map<String, Object> reg(@Valid @RequestBody Reg b) {
         if (b.role() == Role.ADMIN) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Admin signup not allowed");
         if (us.findByEmail(b.email()).isPresent()) throw new ResponseStatusException(HttpStatus.CONFLICT, "Email already used");
-        var u = us.save(new User(b.email(), pe.encode(b.password()), b.role()));
+        var n = new User(b.email(), pe.encode(b.password()), b.role());
+        n.lat = b.lat();
+        n.lng = b.lng();
+        var u = us.save(n);
         return Map.of("id", u.id, "token", j.make(u));
     }
 

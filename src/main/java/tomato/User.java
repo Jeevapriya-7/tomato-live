@@ -13,6 +13,8 @@ public class User {
     @Enumerated(EnumType.STRING)
     public Role role;
     public Integer cap;
+    public Double lat;
+    public Double lng;
 
     public User() {}
 
