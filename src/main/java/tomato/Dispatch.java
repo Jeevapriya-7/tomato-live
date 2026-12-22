@@ -57,8 +57,8 @@ public class Dispatch {
         for (var n : ls.near(lat, lng, 10, 20)) {
             if (tried.contains(n.id())) continue;
             var r = us.findById(n.id()).orElse(null);
-            int cap = (r != null && r.capacity > 0) ? r.capacity : 2;
-            if (os.active(n.id()) >= cap) continue;
+            int c = (r != null && r.cap != null && r.cap > 0) ? r.cap : 2;
+            if (os.active(n.id()) >= c) continue;
             var f = new Offer();
             f.orderId = oid;
             f.riderId = n.id();
@@ -82,8 +82,8 @@ public class Dispatch {
         var o = os.lock(f.orderId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found"));
         if (o.riderId != null) throw new ResponseStatusException(HttpStatus.CONFLICT, "Order already assigned");
         var r = us.findById(riderId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Rider not found"));
-        int cap = r.capacity > 0 ? r.capacity : 2;
-        if (os.active(riderId) >= cap) throw new ResponseStatusException(HttpStatus.CONFLICT, "Rider at capacity");
+        int c = (r.cap != null && r.cap > 0) ? r.cap : 2;
+        if (os.active(riderId) >= c) throw new ResponseStatusException(HttpStatus.CONFLICT, "Rider at capacity");
         f.status = "ACCEPTED";
         o.riderId = riderId;
         fs.save(f);
