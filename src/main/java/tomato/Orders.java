@@ -1,4 +1,4 @@
-package tomato;
+﻿package tomato;
 
 import java.util.Optional;
 import org.springframework.data.jpa.repository.*;
@@ -15,4 +15,11 @@ public interface Orders extends JpaRepository<Ord, Long> {
     @Modifying @Transactional
     @Query("update Ord o set o.paid=true where o.id=:id and o.paid=false")
     int pay(@Param("id") Long id);
+
+    @Query("select count(o) from Ord o where o.riderId=:r and o.status in (tomato.St.READY, tomato.St.PICKED_UP)")
+    long active(@Param("r") Long r);
+
+    @Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("select o from Ord o where o.id=:id")
+    Optional<Ord> lock(@Param("id") Long id);
 }

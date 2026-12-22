@@ -1,4 +1,4 @@
-package tomato;
+﻿package tomato;
 
 import com.fasterxml.jackson.annotation.JsonAlias;
 import jakarta.validation.Valid;
@@ -20,10 +20,12 @@ public class OrderApi {
 
     private final Orders os;
     private final Users us;
+    private final Dispatch dp;
 
-    OrderApi(Orders os, Users us) {
+    OrderApi(Orders os, Users us, Dispatch dp) {
         this.os = os;
         this.us = us;
+        this.dp = dp;
     }
 
     private static ResponseStatusException err(HttpStatus s, String m) {
@@ -85,6 +87,7 @@ public class OrderApi {
         if (to == St.ACCEPTED && !o.paid) throw err(HttpStatus.CONFLICT, "Payment pending");
         if (os.move(id, from, to) == 0) throw err(HttpStatus.CONFLICT, "Order changed, retry");
         o.status = to;
+        if (to == St.READY) dp.enqueue(id);
         return o;
     }
 
