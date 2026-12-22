@@ -1,0 +1,73 @@
+package tomato;
+
+import com.fasterxml.jackson.databind.*;
+import java.net.URI;
+import java.net.http.*;
+import java.util.*;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping("/api/support")
+public class SupportApi {
+    public record Ask(Long order_id, String question) {}
+
+    private final Orders os;
+    private final String apiKey;
+    private final ObjectMapper om = new ObjectMapper();
+    private final HttpClient http = HttpClient.newHttpClient();
+
+    public SupportApi(Orders os, @Value("${GEMINI_API_KEY:}") String apiKey) {
+        this.os = os;
+        this.apiKey = apiKey;
+    }
+
+    @PostMapping("/ask")
+    public Map<String, Object> ask(@RequestBody Ask req, Authentication a) {
+        String ctx = "No specific order provided.";
+        String status = "UNKNOWN";
+        if (req.order_id() != null) {
+            var o = os.findById(req.order_id()).orElse(null);
+            if (o != null) {
+                status = o.status.name();
+                ctx = "Order #" + o.id + " | status: " + status
+                    + " | paid: " + o.paid
+                    + " | total: Rs." + o.total
+                    + " | rider_id: " + (o.riderId == null ? "not assigned yet" : o.riderId);
+            } else {
+                ctx = "Order #" + req.order_id() + " was not found.";
+            }
+        }
+
+        String prompt = "You are a helpful food delivery support assistant for Tomato Live. "
+            + "Answer briefly in 2 lines based on this live order info: " + ctx
+            + " | Customer question: " + (req.question() == null ? "Where is my order?" : req.question());
+
+        String reply = callGemini(prompt);
+        if (reply == null || reply.isBlank()) {
+            reply = "Your order status is currently " + status + ". " + ctx;
+        }
+        return Map.of("order_id", req.order_id() == null ? 0 : req.order_id(), "status", status, "reply", reply);
+    }
+
+    private String callGemini(String prompt) {
+        if (apiKey == null || apiKey.isBlank()) return null;
+        try {
+            String url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=" + apiKey;
+            Map<String, Object> body = Map.of("contents", List.of(Map.of("parts", List.of(Map.of("text", prompt)))));
+            String json = om.writeValueAsString(body);
+            HttpRequest req = HttpRequest.newBuilder()
+                .uri(URI.create(url))
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(json))
+                .build();
+            HttpResponse<String> res = http.send(req, HttpResponse.BodyHandlers.ofString());
+            if (res.statusCode() != 200) return null;
+            JsonNode root = om.readTree(res.body());
+            return root.path("candidates").get(0).path("content").path("parts").get(0).path("text").asText();
+        } catch (Exception e) {
+            return null;
+        }
+    }
+}
