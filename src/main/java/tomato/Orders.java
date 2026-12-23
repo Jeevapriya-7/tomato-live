@@ -1,5 +1,6 @@
 package tomato;
 
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.*;
 import org.springframework.data.repository.query.Param;
@@ -18,6 +19,9 @@ public interface Orders extends JpaRepository<Ord, Long> {
 
     @Query("select count(o) from Ord o where o.riderId=:r and o.status in (tomato.St.READY, tomato.St.PICKED_UP)")
     long active(@Param("r") Long r);
+
+    @Query("select o.id from Ord o where o.status = tomato.St.READY and o.riderId is null")
+    List<Long> unassignedReady();
 
     @Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
     @Query("select o from Ord o where o.id=:id")

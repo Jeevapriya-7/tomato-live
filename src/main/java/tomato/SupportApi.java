@@ -5,8 +5,10 @@ import java.net.URI;
 import java.net.http.*;
 import java.util.*;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 @RequestMapping("/api/support")
@@ -21,6 +23,15 @@ public class SupportApi {
     public SupportApi(Orders os, @Value("${GEMINI_API_KEY:}") String apiKey) {
         this.os = os;
         this.apiKey = apiKey;
+    }
+
+    private boolean canView(Ord o, Authentication a) {
+        if (a == null) return false;
+        if (a.getAuthorities().stream().anyMatch(x -> x.getAuthority().contains("ADMIN"))) return true;
+        String uid = a.getName();
+        return uid.equals(String.valueOf(o.customerId))
+            || uid.equals(String.valueOf(o.restaurantId))
+            || (o.riderId != null && uid.equals(String.valueOf(o.riderId)));
     }
 
     private String classifyDelay(Ord o) {
@@ -40,6 +51,9 @@ public class SupportApi {
         if (req.order_id() != null) {
             o = os.findById(req.order_id()).orElse(null);
             if (o != null) {
+                if (!canView(o, a)) {
+                    throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Not allowed to view this order");
+                }
                 status = o.status.name();
                 ctx = "Order #" + o.id + " | status: " + status
                     + " | paid: " + o.paid
@@ -51,8 +65,8 @@ public class SupportApi {
         }
         String delayReason = classifyDelay(o);
 
-        String prompt = "You are a helpful food delivery support assistant for Tomato Live. "
-            + "Answer briefly in 2 lines based on this live order info: " + ctx
+        String prompt = "You are a helpful food delivery support assistant for Tomato Live.
++ "Answer briefly in 2 lines based on this live order info: " + ctx
             + " | delay_reason: " + delayReason
             + " | Customer question: " + (req.question() == null ? "Where is my order?" : req.question());
 

@@ -3,8 +3,11 @@ package tomato;
 import java.io.IOException;
 import java.util.*;
 import java.util.concurrent.*;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 @RestController
@@ -21,6 +24,15 @@ public class TrackApi {
         this.ls = ls;
     }
 
+    private boolean canView(Ord o, Authentication a) {
+        if (a == null) return false;
+        if (a.getAuthorities().stream().anyMatch(x -> x.getAuthority().contains("ADMIN"))) return true;
+        String uid = a.getName();
+        return uid.equals(String.valueOf(o.customerId))
+            || uid.equals(String.valueOf(o.restaurantId))
+            || (o.riderId != null && uid.equals(String.valueOf(o.riderId)));
+    }
+
     private static double distKm(double lat1, double lng1, double lat2, double lng2) {
         double R = 6371.0;
         double dLat = Math.toRadians(lat2 - lat1);
@@ -32,7 +44,11 @@ public class TrackApi {
     }
 
     @GetMapping(value = "/{id}/track", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    public SseEmitter track(@PathVariable Long id) {
+    public SseEmitter track(@PathVariable Long id, Authentication a) {
+        var initial = os.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found"));
+        if (!canView(initial, a)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Not allowed to track this order");
+        }
         SseEmitter em = new SseEmitter(120_000L);
         ScheduledFuture<?>[] holder = new ScheduledFuture<?>[1];
         Runnable send = () -> {

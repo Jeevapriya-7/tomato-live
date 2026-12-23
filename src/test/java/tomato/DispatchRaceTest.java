@@ -1,37 +1,56 @@
 package tomato;
 
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.concurrent.atomic.AtomicLong;
 
+/**
+ * Fires parallel HTTP POST requests against the real accept() endpoint.
+ * Usage:
+ *   java DispatchRaceTest <baseUrl> <riderId> <offerId> <jwtToken> [threads]
+ */
 public class DispatchRaceTest {
-
     public static void main(String[] args) throws InterruptedException {
-        int threads = 20;
+        if (args.length < 4) {
+            System.out.println("Usage: java DispatchRaceTest <baseUrl> <riderId> <offerId> <jwtToken> [threads]");
+            return;
+        }
+        String baseUrl = args[0].replaceAll("/+$", "");
+        String riderId = args[1];
+        String offerId = args[2];
+        String token = args[3];
+        int threads = args.length >= 5 ? Integer.parseInt(args[4]) : 10;
+
+        String url = baseUrl + "/api/riders/" + riderId + "/offers/" + offerId + "/accept";
+        HttpClient client = HttpClient.newHttpClient();
         ExecutorService pool = Executors.newFixedThreadPool(threads);
         CountDownLatch ready = new CountDownLatch(threads);
         CountDownLatch start = new CountDownLatch(1);
         CountDownLatch done = new CountDownLatch(threads);
 
-        AtomicLong assignedRider = new AtomicLong(-1L);
-        AtomicInteger winners = new AtomicInteger(0);
-        AtomicInteger conflicts = new AtomicInteger(0);
+        AtomicInteger ok200 = new AtomicInteger();
+        AtomicInteger conflict409 = new AtomicInteger();
+        AtomicInteger other = new AtomicInteger();
 
-        for (int i = 1; i <= threads; i++) {
-            final long riderId = i;
+        for (int i = 0; i < threads; i++) {
             pool.submit(() -> {
                 ready.countDown();
                 try {
                     start.await();
-                    if (assignedRider.compareAndSet(-1L, riderId)) {
-                        winners.incrementAndGet();
-                    } else {
-                        conflicts.incrementAndGet();
-                    }
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
+                    HttpRequest req = HttpRequest.newBuilder()
+                        .uri(URI.create(url))
+                        .header("Authorization", "Bearer " + token)
+                        .POST(HttpRequest.BodyPublishers.noBody())
+                        .build();
+                    HttpResponse<String> res = client.send(req, HttpResponse.BodyHandlers.ofString());
+                    if (res.statusCode() == 200) ok200.incrementAndGet();
+                    else if (res.statusCode() == 409) conflict409.incrementAndGet();
+                    else other.incrementAndGet();
+                } catch (Exception e) {
+                    other.incrementAndGet();
                 } finally {
                     done.countDown();
                 }
@@ -43,9 +62,10 @@ public class DispatchRaceTest {
         done.await();
         pool.shutdown();
 
-        if (winners.get() != 1 || conflicts.get() != threads - 1) {
-            throw new AssertionError("Race failed: winners=" + winners.get() + ", conflicts=" + conflicts.get());
+        System.out.println("Results: 200=" + ok200.get() + ", 409=" + conflict409.get() + ", other=" + other.get());
+        if (ok200.get() > 1) {
+            throw new AssertionError("DOUBLE ASSIGNMENT DETECTED: " + ok200.get() + " winners!");
         }
-        System.out.println("PASS: 1 winner, " + conflicts.get() + " conflicts out of " + threads + " parallel accepts");
+        System.out.println("PASS: Zero double assignments under " + threads + " parallel accept() calls.");
     }
 }
