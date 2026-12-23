@@ -28,8 +28,8 @@ public class BatchApi {
         int cap = (rider != null && rider.cap != null) ? rider.cap : 2;
         List<Ord> all = os.findAll();
 
-        List<Ord> active = new ArrayList<>();
-        Set<Long> activeRestaurants = new HashSet<>();
+        var active = new ArrayList<Ord>();
+        var activeRestaurants = new HashSet<Long>();
         for (Ord o : all) {
             if (id.equals(o.riderId) && (o.status == St.READY || o.status == St.PICKED_UP)) {
                 active.add(o);
@@ -37,11 +37,11 @@ public class BatchApi {
             }
         }
 
-        List> batchList = new ArrayList<>();
+        var batchList = new ArrayList>();
         if (active.size() < cap) {
             for (Ord o : all) {
                 if (o.riderId == null && o.status == St.READY && activeRestaurants.contains(o.restaurantId)) {
-                    Map<String, Object> m = new LinkedHashMap<>();
+                    var m = new LinkedHashMap<String, Object>();
                     m.put("order_id", o.id);
                     m.put("restaurant_id", o.restaurantId);
                     m.put("total", o.total);
@@ -50,7 +50,7 @@ public class BatchApi {
             }
         }
 
-        Map<String, Object> res = new LinkedHashMap<>();
+        var res = new LinkedHashMap<String, Object>();
         res.put("rider_id", id);
         res.put("capacity", cap);
         res.put("active_orders", active.size());
