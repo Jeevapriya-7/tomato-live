@@ -19,12 +19,24 @@ public class RateLimitFilter extends OncePerRequestFilter {
     private static final int MAX_REQ = 60;
     private static final long WINDOW_MS = 60_000L;
 
+    private String clientKey(HttpServletRequest req) {
+        String auth = req.getHeader("Authorization");
+        if (auth != null && auth.startsWith("Bearer ") && auth.length() > 16) {
+            return "tok:" + Integer.toHexString(auth.hashCode());
+        }
+        String xff = req.getHeader("X-Forwarded-For");
+        if (xff != null && !xff.isBlank()) {
+            return "ip:" + xff.split(",")[0].trim();
+        }
+        return "ip:" + req.getRemoteAddr();
+    }
+
     @Override
     protected void doFilterInternal(HttpServletRequest req, HttpServletResponse res, FilterChain chain)
             throws ServletException, IOException {
         String path = req.getRequestURI();
         if (path.startsWith("/api/orders") || path.startsWith("/api/support")) {
-            String key = req.getRemoteAddr() + ":" + (path.startsWith("/api/support") ? "sup" : "ord");
+            String key = clientKey(req) + ":" + (path.startsWith("/api/support") ? "sup" : "ord");
             long now = System.currentTimeMillis();
             Bucket b = buckets.computeIfAbsent(key, k -> {
                 Bucket nb = new Bucket();
