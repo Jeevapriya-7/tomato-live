@@ -23,12 +23,22 @@ public class SupportApi {
         this.apiKey = apiKey;
     }
 
+    private String classifyDelay(Ord o) {
+        if (o == null) return "ORDER_NOT_FOUND";
+        if (!o.paid && o.status == St.PLACED) return "PAYMENT_PENDING";
+        if (o.status == St.ACCEPTED) return "PREP_TIME";
+        if (o.status == St.READY && o.riderId == null) return "RIDER_NOT_ASSIGNED";
+        if (o.status == St.CANCELLED) return "CANCELLED";
+        return "ON_TIME";
+    }
+
     @PostMapping("/ask")
     public Map<String, Object> ask(@RequestBody Ask req, Authentication a) {
         String ctx = "No specific order provided.";
         String status = "UNKNOWN";
+        Ord o = null;
         if (req.order_id() != null) {
-            var o = os.findById(req.order_id()).orElse(null);
+            o = os.findById(req.order_id()).orElse(null);
             if (o != null) {
                 status = o.status.name();
                 ctx = "Order #" + o.id + " | status: " + status
@@ -39,16 +49,23 @@ public class SupportApi {
                 ctx = "Order #" + req.order_id() + " was not found.";
             }
         }
+        String delayReason = classifyDelay(o);
 
         String prompt = "You are a helpful food delivery support assistant for Tomato Live. "
             + "Answer briefly in 2 lines based on this live order info: " + ctx
+            + " | delay_reason: " + delayReason
             + " | Customer question: " + (req.question() == null ? "Where is my order?" : req.question());
 
         String reply = callGemini(prompt);
         if (reply == null || reply.isBlank()) {
-            reply = "Your order status is currently " + status + ". " + ctx;
+            reply = "Your order status is currently " + status + " (" + delayReason + "). " + ctx;
         }
-        return Map.of("order_id", req.order_id() == null ? 0 : req.order_id(), "status", status, "reply", reply);
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("order_id", req.order_id() == null ? 0 : req.order_id());
+        out.put("status", status);
+        out.put("delay_reason", delayReason);
+        out.put("reply", reply);
+        return out;
     }
 
     private String callGemini(String prompt) {
