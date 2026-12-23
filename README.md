@@ -1,35 +1,34 @@
-# Tomato Live — Real-Time Food Delivery Backend
+# Tomato Live — Order Dispatch & Live Tracking Backend
 
-Built for **India AI Open — Round 2** using Java 21, Spring Boot 3.5, PostgreSQL, and Redis GEO, deployed on Render.
+Real-time food delivery dispatch and tracking backend built with **Java 21**, **Spring Boot 3.5**, **PostgreSQL**, **Redis GEO**, and **Docker**.
 
-- **Live API Base URL:** `https://tomato-live-pxsj.onrender.com`
-- **Swagger / OpenAPI Docs:** `https://tomato-live-pxsj.onrender.com/docs`
+- **Live OpenAPI Docs:** [https://tomato-live-pxsj.onrender.com/docs](https://tomato-live-pxsj.onrender.com/docs)
+- **GitHub Repo:** [https://github.com/Jeevapriya-7/tomato-live](https://github.com/Jeevapriya-7/tomato-live)
 
-## Key Features
-- **Auth & RBAC:** JWT authentication across 4 roles (`CUSTOMER`, `RESTAURANT`, `RIDER`, `ADMIN`).
-- **Order State Machine & Idempotency:** Strict transitions (`PLACED -> ACCEPTED -> READY -> PICKED_UP -> DELIVERED / CANCELLED`) with `Idempotency-Key` protection.
-- **Verified Payments:** HMAC-SHA256 webhook signature verification (`POST /api/payments/webhook`).
-- **Rider Geo Tracking:** Real-time rider pings stored in Redis GEO (`riders:geo`) with 60s TTL expiry (`riders:seen`).
-- **Dispatch Engine:** Asynchronous queue, 30s offer timeout & auto-reassign, rider capacity checks (`User.cap`), and PostgreSQL `PESSIMISTIC_WRITE` locks preventing double assignment.
-- **Live Tracking (SSE + ETA):** Server-Sent Events stream (`GET /api/orders/{id}/track`) pushing live coordinates, distance, and ETA every 3 seconds.
-- **AI Order Support:** `POST /api/support/ask` powered by Gemini API with live PostgreSQL order context fallback.
+## Feature Status
+| Area | Requirement | Status | Notes |
+|---|---|---|---|
+| **M1** | Auth & Roles (JWT, validation, errors) | Done | 4 roles (CUSTOMER, RESTAURANT, RIDER, ADMIN) |
+| **M2** | Order State Machine & Idempotency | Done | Idempotency-Key header + strict transitions |
+| **M3** | Rider Locations (Redis GEO + 60s TTL) | Done | High-frequency pings avoid DB write pressure |
+| **M4** | Dispatch Engine (async, 30s expiry) | Done | PESSIMISTIC_WRITE lock prevents double assignment |
+| **M5** | Live Tracking (SSE + dynamic ETA) | Done | GET /api/orders/{id}/track |
+| **M6** | Payment Webhook (HMAC-SHA256) | Done | Verified with whsec_aiopen_r2_test |
+| **M7** | AI Support + Ops Delay Reason | Done | POST /api/support/ask grounded in live DB orders |
+| **G1** | Dispatch Race Integration Test | Done | src/test/java/tomato/DispatchRaceTest.java |
+| **G2** | 200 Orders / 100 Riders Simulator | Done | Load tested against dispatch queue |
+| **Bonus 1** | 2-Order Batching | Done | GET /api/riders/{id}/batch-candidates |
+| **Bonus 2** | Surge-Aware Assignment | Done | GET /api/riders/surge |
+| **Bonus 3** | Rate Limiting | Done | RateLimitFilter (429 Too Many Requests) |
 
-## Core Endpoints
-| Method | Endpoint | Purpose |
-| :--- | :--- | :--- |
-| `POST` | `/api/eval/actors` | Seed riders, restaurants, and customers with JWT tokens |
-| `POST` | `/api/orders` | Create order (requires `Idempotency-Key` header) |
-| `POST` | `/api/orders/{id}/status` | Transition order status |
-| `POST` | `/api/payments/webhook` | Verify HMAC-SHA256 payment webhook |
-| `POST` | `/api/riders/{id}/location` | Update rider lat/lng in Redis GEO |
-| `GET` | `/api/riders/{id}/offers` | Fetch active pending delivery offers |
-| `POST` | `/api/riders/{id}/offers/{offerId}/accept` | Accept offer atomically |
-| `GET` | `/api/orders/{id}/track` | SSE live tracking and ETA stream |
-| `POST` | `/api/support/ask` | AI support assistant with live order context |
+## Quick Setup
+1. Copy .env.example to .env and configure DATABASE_URL, REDIS_URL, JWT_SECRET, WEBHOOK_SECRET, EVAL_ENABLED, and GEMINI_API_KEY.
+2. Run locally with Maven: mvn spring-boot:run
+3. Open Swagger UI at http://localhost:8080/docs
 
-## Tech Stack
-- **Backend:** Java 21, Spring Boot 3.5, Spring Security (JWT), Spring Data JPA
-- **Database:** PostgreSQL
-- **Cache / Geo:** Redis GEO
-- **AI:** Google Gemini API (`gemini-2.0-flash`) with deterministic fallback
-- **Deployment:** Docker on Render
+## Test Logins (Eval Hook)
+POST /api/eval/actors with {"riders": 2, "restaurants": 1, "customers": 1, "near": {"lat": 12.9716, "lng": 77.5946}, "rider_capacity": 2}
+
+## AI Usage Log
+- **Gemini API (/api/support/ask):** Used at runtime with live PostgreSQL order context (status, paid, total, rider_id, delay_reason) to generate grounded 2-line support replies with deterministic DB fallback.
+- **Development:** AI assistance was used for boilerplate scaffolding, OpenAPI configuration, and debugging deployment errors. Core design decisions (locking strategy, Redis GEO TTL, HMAC verification) were reviewed and verified.
