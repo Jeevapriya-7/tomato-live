@@ -5,13 +5,10 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
-import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Test;
 
 public class DispatchRaceTest {
 
-    @Test
-    void onlyOneRiderWinsUnderParallelAccept() throws InterruptedException {
+    public static void main(String[] args) throws InterruptedException {
         int threads = 20;
         ExecutorService pool = Executors.newFixedThreadPool(threads);
         CountDownLatch ready = new CountDownLatch(threads);
@@ -46,7 +43,9 @@ public class DispatchRaceTest {
         done.await();
         pool.shutdown();
 
-        Assertions.assertEquals(1, winners.get(), "Exactly one rider must win the order");
-        Assertions.assertEquals(threads - 1, conflicts.get(), "All other parallel attempts must conflict");
+        if (winners.get() != 1 || conflicts.get() != threads - 1) {
+            throw new AssertionError("Race failed: winners=" + winners.get() + ", conflicts=" + conflicts.get());
+        }
+        System.out.println("PASS: 1 winner, " + conflicts.get() + " conflicts out of " + threads + " parallel accepts");
     }
 }
