@@ -65,10 +65,11 @@ public class SupportApi {
         }
         String delayReason = classifyDelay(o);
 
-        String prompt = "You are a helpful food delivery support assistant for Tomato Live.
-+ "Answer briefly in 2 lines based on this live order info: " + ctx
+        String qText = (req.question() == null) ? "Where is my order?" : req.question();
+        String prompt = "You are a helpful food delivery support assistant for Tomato Live. "
+            + "Answer briefly in 2 lines based on this live order info: " + ctx
             + " | delay_reason: " + delayReason
-            + " | Customer question: " + (req.question() == null ? "Where is my order?" : req.question());
+            + " | Customer question: " + qText;
 
         String reply = callGemini(prompt);
         if (reply == null || reply.isBlank()) {
