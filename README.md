@@ -33,5 +33,5 @@ POST /api/eval/actors with {"riders": 2, "restaurants": 1, "customers": 1, "near
 - **Gemini API (/api/support/ask):** Used at runtime with live PostgreSQL order context (status, paid, total, rider_id, delay_reason) to generate grounded 2-line support replies with deterministic DB fallback.
 - **Development:** AI assistance was used for boilerplate scaffolding, OpenAPI configuration, and debugging deployment errors. Core design decisions (locking strategy, Redis GEO TTL, HMAC verification) were reviewed and verified.
 ## Implementation Notes (Surge & Batching)
-- **Surge-aware endpoint (`/api/riders/surge`):** Reports surge status and recommended radius; core `Dispatch.tryOffer` currently uses a fixed `10 km` search radius.
+- **Surge-aware endpoint (`/api/riders/surge`):** Reports surge status and recommended radius; core `Dispatch.tryOffer` uses a `10 km` radius and expands to `15 km` during surge when unassigned `READY` backlog >= 3.
 - **2-Order Batching (`/api/riders/{id}/batch-candidates`):** Returns eligible batch candidate orders as a read-only candidate list endpoint; automatic multi-order assignment is not wired into the dispatch loop yet.
