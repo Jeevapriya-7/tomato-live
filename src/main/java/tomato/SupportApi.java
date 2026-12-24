@@ -86,7 +86,7 @@ public class SupportApi {
     private String callGemini(String prompt) {
         if (apiKey == null || apiKey.isBlank()) return null;
         try {
-            String url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=" + apiKey;
+            String url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + apiKey;
             Map<String, Object> body = Map.of("contents", List.of(Map.of("parts", List.of(Map.of("text", prompt)))));
             String json = om.writeValueAsString(body);
             HttpRequest req = HttpRequest.newBuilder()

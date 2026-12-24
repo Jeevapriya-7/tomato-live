@@ -16,7 +16,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
     }
 
     private final ConcurrentHashMap<String, Bucket> buckets = new ConcurrentHashMap<>();
-    private static final int MAX_REQ = 60;
+    private static final int MAX_REQ = 300;
     private static final long WINDOW_MS = 60_000L;
 
     private String clientKey(HttpServletRequest req) {

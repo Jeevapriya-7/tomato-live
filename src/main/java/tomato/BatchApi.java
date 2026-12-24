@@ -6,10 +6,13 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 @RequestMapping("/api/riders")
@@ -22,8 +25,15 @@ public class BatchApi {
         this.us = us;
     }
 
+    private boolean isAdmin(Authentication a) {
+        return a != null && a.getAuthorities().stream().anyMatch(x -> x.getAuthority().contains("ADMIN"));
+    }
+
     @GetMapping("/{id}/batch-candidates")
-    public Map<String, Object> candidates(@PathVariable Long id) {
+    public Map<String, Object> candidates(@PathVariable Long id, Authentication a) {
+        if (a == null || (!a.getName().equals(String.valueOf(id)) && !isAdmin(a))) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Not your rider id");
+        }
         var rider = us.findById(id).orElse(null);
         int cap = (rider != null && rider.cap != null) ? rider.cap : 2;
         List<Ord> all = os.findAll();

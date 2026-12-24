@@ -13,3 +13,13 @@
 - **users:** `id`, `email`, `pass`, `role`, `cap`, `lat`, `lng`
 - **orders:** `id`, `customerId`, `restaurantId`, `riderId`, `status`, `total`, `paid`, `idemKey`, `created`
 - **offers:** `id`, `orderId`, `riderId`, `status`, `expiresAt`
+## System Architecture Diagram
+```mermaid
+flowchart LR
+    Client[Client / Evaluator] -->|JWT + REST| API[Spring Boot 3.5 API on Render]
+    Client -->|SSE /track| API
+    API -->|PESSIMISTIC_WRITE Lock| PG[(PostgreSQL)]
+    API -->|GEO + 60s TTL| RD[(Redis)]
+    API -->|Order Context| AI[Gemini 2.5 Flash API]
+    PG -->|DB Retry Sweep| API
+```
