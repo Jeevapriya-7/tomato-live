@@ -66,14 +66,30 @@ public class Dispatch {
         var tried = new HashSet<Long>();
         for (var f : fs.findByOrderId(oid)) tried.add(f.riderId);
 
-        int backlog = os.unassignedReady().size(); double radiusKm = (backlog >= 3) ? 15.0 : 10.0; for (var n : ls.near(lat, lng, radiusKm, 20)) {
+        int backlog = os.unassignedReady().size();
+        double radiusKm = (backlog >= 3) ? 15.0 : 10.0;
+        Long batchRiderId = null;
+        Long fallbackRiderId = null;
+        for (var n : ls.near(lat, lng, radiusKm, 20)) {
             if (tried.contains(n.id())) continue;
             var r = us.findById(n.id()).orElse(null);
             int c = (r != null && r.cap != null && r.cap > 0) ? r.cap : 2;
-            if (os.active(n.id()) >= c) continue;
+            long activeCount = os.active(n.id());
+            if (activeCount >= c) continue;
+            // Prioritize a rider who already has an active order (2-order batching)
+            if (activeCount > 0 && batchRiderId == null) {
+                batchRiderId = n.id();
+                break;
+            }
+            if (fallbackRiderId == null) {
+                fallbackRiderId = n.id();
+            }
+        }
+        Long chosen = (batchRiderId != null) ? batchRiderId : fallbackRiderId;
+        if (chosen != null) {
             var f = new Offer();
             f.orderId = oid;
-            f.riderId = n.id();
+            f.riderId = chosen;
             f.status = "PENDING";
             f.expiresAt = Instant.now().plusSeconds(30);
             fs.save(f);
