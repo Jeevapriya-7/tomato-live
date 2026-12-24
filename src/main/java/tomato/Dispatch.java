@@ -66,7 +66,7 @@ public class Dispatch {
         var tried = new HashSet<Long>();
         for (var f : fs.findByOrderId(oid)) tried.add(f.riderId);
 
-        for (var n : ls.near(lat, lng, 10, 20)) {
+        int backlog = os.unassignedReady().size(); double radiusKm = (backlog >= 3) ? 15.0 : 10.0; for (var n : ls.near(lat, lng, radiusKm, 20)) {
             if (tried.contains(n.id())) continue;
             var r = us.findById(n.id()).orElse(null);
             int c = (r != null && r.cap != null && r.cap > 0) ? r.cap : 2;

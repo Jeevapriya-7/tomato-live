@@ -33,6 +33,7 @@ public class Sec {
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(a -> a
                 .requestMatchers("/api/auth/**", "/api/payments/webhook", "/api/eval/actors", "/docs", "/swagger-ui/**", "/v3/api-docs/**", "/error").permitAll()
+                .requestMatchers("/api/surge/**", "/surge/**").hasAnyRole("ADMIN", "RESTAURANT")
                 .anyRequest().authenticated())
             .exceptionHandling(e -> e
                 .authenticationEntryPoint((q, r, x) -> send(r, 401, "UNAUTHORIZED"))
